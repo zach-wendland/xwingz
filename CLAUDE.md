@@ -57,7 +57,6 @@ rm -rf .turbo                               # Clear Turborepo cache
 - TypeScript ESM throughout (`"type": "module"`)
 
 **Game Modes (`apps/web/src/modes/`):**
-- `ConquestMode` - Real-time galactic conquest with strategic layer
 - `FlightMode` - Space combat (fighters, capital ships)
 - `GroundMode` - Infantry/Battlefront-style ground combat
 - `MapMode` - Galaxy map and fleet management
@@ -81,9 +80,6 @@ rm -rf .turbo                               # Clear Turborepo cache
   - `hoth-components.ts` - Hoth-specific: ATATWalker, TurretEmplacement, Snowtrooper
   - `atat-system.ts` - AT-AT walker, targeting, weapon, trip systems
   - `turret-system.ts` - Turret emplacement and AI systems
-- `conquest/` - Galactic conquest campaign
-  - `components.ts` - ConquestPlanet, ConquestFleet, GroundForce, BattlePending
-  - `systems.ts` - Fleet movement, resource generation, battle resolution
 - `transition/` - Space↔ground seamless transitions
 
 **Key Patterns:**
@@ -322,3 +318,184 @@ Hoth color palette:
 - Rebel orange flight suits: `0xff6644`
 - Imperial gray: `0x666677`
 - AT-AT armor: `0x888899`
+
+---
+
+## Current Game Status
+
+Overview of what is playable and what remains incomplete as of March 2025.
+
+### Playable Modes
+
+| Mode | Status | Notes |
+|------|--------|-------|
+| **MapMode** | Complete | Galaxy map with 10 procedural planets, faction coloring, click-to-select, keyboard shortcuts (1=Yavin, 2/G=Ground, 4=Star Destroyer), launch into scenarios |
+| **FlightMode** | 3 of 4 scenarios working | Sandbox, Yavin Defense, Star Destroyer Assault all functional. HothSpeeder handler exists but is **not routed** (see bugs) |
+| **GroundMode** | 2 scenarios working | Default (Battlefront-style command post capture) and Hoth Defense (4+1 objective mega-mission) |
+| **Upgrades** | Complete | 5 purchasable upgrades (Engine, Maneuver, Shields, Lasers, Hull), max level 10, exponential cost, toggled with 'U' key |
+| **Profile** | Complete | localStorage persistence with IndexedDB fallback, saved on page unload |
+
+### Flight Scenarios
+
+| Scenario | Status | Description |
+|----------|--------|-------------|
+| `sandbox` | Complete | Free roam with random spawns, hyperspace jumping between systems |
+| `yavin_defense` | Complete | Defend Yavin 4 temple across 3 enemy waves with ally wingmen, objective tracker |
+| `destroy_star_destroyer` | Complete | Multi-phase capital ship assault with wingmen, subsystem targeting, debris field |
+| `hoth_speeder` | **Broken** | Handler exists (`HothSpeederScenario.ts`) but `FlightMode.ts` doesn't route to it — falls through to sandbox silently |
+
+### Ground Scenarios
+
+| Scenario | Status | Description |
+|----------|--------|-------------|
+| `default` | Complete | Indefinite command post capture with AI soldiers, blaster combat, team scoring |
+| `hoth_defense` | Complete | Two-phase mega-mission: outdoor trench defense vs snowtroopers/AT-ATs → interior Echo Base escort |
+
+### AI Sophistication
+
+**Space Combat AI:**
+- 5-state FSM: Acquire → Pursue → Attack → BreakOff ↔ Evade
+- Intercept aiming with lead calculation (`computeInterceptTime`)
+- Separation force to reduce clustering (90m radius spatial query)
+- Aggression parameter (0..1) modulates behavior
+- **Missing:** Formation flying, pathfinding, wingman coordination
+
+**Ground Combat AI:**
+- 8-state FSM: Idle, Alert, Strafe, Attack, Evade, Flee, Pursue, Guard
+- Health-based fleeing, damage reaction evasion, dodge rolls
+- Grenade throwing, stamina management, strafe with deterministic direction
+- **Missing:** Cover-seeking, squad tactics, pathfinding (spatial-only targeting)
+
+---
+
+## Known Bugs & Technical Debt
+
+### Bugs
+
+1. **HothSpeeder scenario not routed** — `FlightMode.ts` (lines ~188-195, 269-279, 322-330) only checks for `yavin_defense` and `destroy_star_destroyer`. When `HothDefenseScenario` (ground) transitions to flight with `scenario: "hoth_speeder"`, it silently falls back to sandbox. The handler at `apps/web/src/modes/flight/HothSpeederScenario.ts` is never instantiated.
+
+2. **`Math.random()` violation** — `apps/web/src/modes/flight/HothSpeederScenario.ts:324` uses `Math.random()` for rock rotation. Should use `seededRandom()` per determinism rules.
+
+### Technical Debt
+
+4. **FlightMode refactoring incomplete** — Only 6 of 11 planned module extractions completed. Remaining: EntitySpawner, MissionManager, MeshSyncManager, and others.
+
+5. **Conquest dead code** — `ConquestMode.ts`, `conquest/components.ts`, `conquest/systems.ts`, and `tests/e2e/conquest-mode.spec.ts` remain in the codebase after Conquest Mode removal. Should be fully deleted.
+
+6. **AGENTS.md outdated** — Line 27 says "No automated tests yet" but there are 15 unit test suites (8,000+ lines) and 5 Playwright e2e suites.
+
+7. **Three.js dispose tracking** — `AssetLoader` caches GLTF models but has no automated disposal tracking. Potential memory leaks on long sessions with many mode transitions.
+
+8. **RAF cleanup risk** — `RadioChatterSystem` and `AnnouncementSystem` use `requestAnimationFrame` callbacks that may not be cleaned up on mode exit in all code paths.
+
+---
+
+## Missing Systems for a Playable Game
+
+### Critical (Required for Release)
+
+| System | Status | Impact |
+|--------|--------|--------|
+| **Audio/Sound** | Not started | No engine sounds, blaster SFX, explosions, music, or voice. Completely absent from all packages. This is the single biggest gap for player immersion. |
+| **Main Menu / Game Flow** | Not started | No title screen, settings menu, pause menu, or game-over/victory screen. Game boots directly into MapMode. Players need onboarding. |
+| **Pause System** | Not started | No way to pause gameplay. Needed for single-player experience. |
+| **Controls Remapping** | Not started | Hardcoded keyboard controls. No gamepad support configuration or rebinding UI. |
+| **Tutorial / Onboarding** | Not started | No in-game tutorial. New players have no way to learn controls or objectives. |
+
+### Important (Required for Depth)
+
+| System | Status | Impact |
+|--------|--------|--------|
+| **Save/Load** | Partial | `ObjectiveTracker` has `serialize()`/`deserialize()` but no general save system. No localStorage/IndexedDB integration for game state. Players can't resume sessions. |
+| **Economy System** | Stub only | `packages/procgen/src/galaxy/system.ts:63` — "Simple economy stub: later becomes supply/demand simulation." Affects conquest depth. |
+| **More Missions** | Needed | Only 3 flight + 2 ground scenarios. Needs variety: escort, salvage, smuggling, base assault, etc. |
+| **Campaign Progression** | Not started | No story arc or progression system connecting missions. Each scenario is standalone. |
+| **Ship Selection** | Not started | 12 ship types exist in `ShipModels.ts` but player always flies X-Wing. No ship selection screen or unlocks. |
+
+### Nice to Have
+
+| System | Status | Impact |
+|--------|--------|--------|
+| **Multiplayer/Networking** | Not started | Single-player only. No socket/WebSocket infrastructure, session management, or replication. |
+| **CI/CD Pipeline** | Not started | No GitHub Actions. Manual testing only. Playwright config references `process.env.CI` but no pipeline exists. |
+| **Accessibility** | Not started | No `aria-*` attributes, `role=`, `tabindex`, or keyboard-only navigation. Acceptable for a 3D game but limits audience. |
+| **README** | Missing | No main `README.md` for the project. |
+| **GLTF Ship Assets** | Planned | `ShipModels.ts:71` notes "Future: gltfPath." All ships use procedural geometry fallbacks. Real 3D models would improve visuals significantly. |
+
+---
+
+## Enhancement Priorities
+
+### Priority 1 — Wire Up Existing Code
+
+These are low-effort fixes where the code already exists:
+
+1. **Route HothSpeeder in FlightMode** — Add `hoth_speeder` case to `FlightMode.enter()`, `tick()`, and `exit()` methods. The handler (`HothSpeederScenario.ts`) is fully implemented.
+2. **Fix Math.random() in HothSpeederScenario** — Replace with `seededRandom()` at line 324.
+3. **Delete Conquest dead code** — Remove `ConquestMode.ts`, `conquest/` package code, and stale `conquest-mode.spec.ts` test.
+4. **Update AGENTS.md** — Remove "No automated tests yet" and document the existing test infrastructure.
+
+### Priority 2 — Audio System
+
+Most impactful missing feature. Suggested approach:
+- Web Audio API for SFX (blasters, explosions, engine hum, shield hits)
+- Background music tracks per mode (map=ambient, flight=action, ground=combat)
+- Spatial audio for 3D positioned sounds (Three.js `AudioListener` + `PositionalAudio`)
+- Volume controls and mute toggle
+- Could live in a new `packages/audio/` package or within `packages/render/`
+
+### Priority 3 — Game Flow & Menus
+
+- Title screen with "New Game" / "Continue" / "Settings"
+- Pause menu (ESC key) with resume/settings/quit
+- Settings screen: controls display, volume, graphics quality
+- Victory/defeat screens with stats summary
+- Ship selection screen before flight missions
+
+### Priority 4 — Save System
+
+- Generalize `ObjectiveTracker.serialize()` pattern across all game state
+- Save to localStorage/IndexedDB: profile, credits, upgrades, campaign progress, current mission state
+- Auto-save on mode transitions
+- Load on game boot
+
+### Priority 5 — Content Expansion
+
+- More flight scenarios: escort missions, asteroid field navigation, fleet battles, stealth missions
+- More ground scenarios: jungle/desert environments, vehicle assault, base infiltration
+- Deeper AI: formation flying (space), cover-seeking (ground), squad commands
+- Economy/trade system for map mode depth
+
+### Priority 6 — Polish & Infrastructure
+
+- CI/CD with GitHub Actions (lint, typecheck, unit tests, e2e on PR)
+- Complete FlightMode refactoring (remaining 5 of 11 modules)
+- Three.js resource disposal audit
+- Performance profiling and optimization for mobile/low-end
+- README.md with project description, screenshots, setup instructions
+
+---
+
+## Test Coverage
+
+| Area | Unit Tests | E2E Tests | Notes |
+|------|-----------|-----------|-------|
+| Core (RNG, logger) | Yes | — | Determinism, state serialization, edge cases |
+| Space combat | Yes | Yes | Systems, components, capital ships |
+| Ground combat | Yes | Yes | Movement, AI, blasters |
+| Physics (Rapier) | Yes | — | World creation, character controllers |
+| Spatial indexing | Yes | — | Hash grid queries |
+| Render (ShipModels) | Yes | — | Mesh creation, types |
+| Procgen (seeds) | Yes | — | Seed derivation, determinism |
+| Profile persistence | Yes | — | localStorage mock |
+| Transitions | Yes | — | Coordinate conversion |
+| Map mode | — | — | **No tests** |
+| UI (upgrades, HUD) | — | — | **No tests** |
+| Audio | — | — | System doesn't exist yet |
+
+**Test infrastructure:**
+- Jest 30.2.0 with ESM support (`--experimental-vm-modules`)
+- Playwright 1.57.0 with SwiftShader for headless WebGL
+- Rapier mocked in unit tests for speed
+- 15 unit test suites, 5 e2e suites
+- **No CI/CD** — tests run manually only

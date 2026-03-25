@@ -24,8 +24,10 @@
 - Determinism is a feature: generation and encounter selection must be pure functions of seeds + coordinates (avoid `Math.random()` in procgen/gameplay).
 
 ## Testing Guidelines
-- No automated tests yet. Before opening a PR, run `npm run typecheck` and `npm run build`.
-- When adding complex procgen or gameplay logic, favor small, isolated pure functions for future tests.
+- **Unit tests:** 15 Jest test suites (8,000+ lines) covering core, space combat, ground combat, physics, render, procgen, and transitions. Run with `npm run test`.
+- **E2E tests:** 5 Playwright suites with SwiftShader for headless WebGL. Run with `npm run e2e`.
+- Before opening a PR, run `npm run typecheck`, `npm run build`, and `npm run test`.
+- When adding complex procgen or gameplay logic, favor small, isolated pure functions and add corresponding tests.
 
 ## Commit & Pull Request Guidelines
 - Commit messages use a milestone prefix (example: `Phase C: ...`, `Step 5.1: ...`).

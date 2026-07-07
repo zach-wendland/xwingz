@@ -18,6 +18,7 @@
     "format": "biome format --write ."
   },
   "dependencies": {
+    "@xwingz/core": "file:../../packages/core",
     "three": "^0.161.0"
   },
   "devDependencies": {

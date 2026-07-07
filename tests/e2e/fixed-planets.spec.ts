@@ -74,7 +74,7 @@ test("can enter flight mode from fixed planet", async ({ page }) => {
   await expect(page.locator("#hud")).toHaveClass(/hud-xwing/);
 });
 
-test("Yavin mission has 5 wingmen and 6 enemies", async ({ page }) => {
+test("Yavin mission has 5 wingmen and 12 enemies", async ({ page }) => {
   await page.goto("/?e2e=1");
   await page.waitForFunction(() => window.__xwingz?.mode === "map", null, { timeout: 25_000 });
 
@@ -91,7 +91,7 @@ test("Yavin mission has 5 wingmen and 6 enemies", async ({ page }) => {
   const allyCount = await page.evaluate(() => window.__xwingz?.allyCount ?? 0);
   expect(allyCount).toBeGreaterThanOrEqual(5);
 
-  // Should have ~6 enemies (may vary slightly due to timing)
+  // Wave 1 spawns enemiesTotal = 12 TIEs (may vary slightly due to timing)
   const targetCount = await page.evaluate(() => window.__xwingz?.targetCount ?? 0);
-  expect(targetCount).toBeLessThanOrEqual(8); // 6 enemies but allow some variance
+  expect(targetCount).toBeLessThanOrEqual(14); // 12 enemies but allow some variance
 });

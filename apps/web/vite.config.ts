@@ -1,15 +1,16 @@
 import { defineConfig } from "vite";
-import wasm from "vite-plugin-wasm";
-import topLevelAwait from "vite-plugin-top-level-await";
+import { viteSingleFile } from "vite-plugin-singlefile";
 
+// The production build emits a single self-contained dist/index.html:
+// all JS (including the base64-embedded Rapier WASM) and CSS are inlined
+// so the game runs directly from file://. Dev server is unaffected.
 export default defineConfig(({ mode }) => ({
-  plugins: [wasm(), topLevelAwait()],
-  optimizeDeps: {
-    // Exclude Rapier from pre-bundling since it uses WASM
-    exclude: ["@dimforge/rapier3d"]
-  },
+  base: "./",
+  plugins: [viteSingleFile({ removeViteModuleLoader: true })],
   build: {
-    target: "esnext"
+    target: "esnext",
+    assetsInlineLimit: 100_000_000,
+    cssCodeSplit: false
   },
   define: {
     '__DEV__': mode === 'development',

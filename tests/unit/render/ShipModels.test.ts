@@ -114,14 +114,6 @@ describe('ShipModels', () => {
       expect(def).toBeUndefined();
     });
 
-    it('should have kenneyAsset defined for transport and shuttle', () => {
-      const transportDef = getShipDefinition('transport');
-      const shuttleDef = getShipDefinition('shuttle');
-
-      expect(transportDef!.kenneyAsset).toBe('CRAFT_CARGO_A');
-      expect(shuttleDef!.kenneyAsset).toBe('CRAFT_SPEEDER_A');
-    });
-
     it('should have appropriate default scales', () => {
       // Fighters should have scale 2.5
       expect(getShipDefinition('xwing')!.defaultScale).toBe(2.5);

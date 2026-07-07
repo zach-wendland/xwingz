@@ -15,13 +15,10 @@ import {
   consumeTurretFireEvents,
   consumeSubsystemDestroyedEvents
 } from "@xwingz/gameplay";
-import { AssetLoader, KENNEY_ASSETS, createProceduralShip } from "@xwingz/render";
-import { createLogger } from "@xwingz/core";
+import { createProceduralShip, createProceduralProp } from "@xwingz/render";
 import { disposeObject } from "../../rendering/MeshManager";
 import type { ModeContext } from "../types";
 import type { ExplosionManager } from "../../rendering/effects";
-
-const log = createLogger("CapitalShipController");
 
 // Local copies of const enums
 const SubsystemType = {
@@ -47,28 +44,8 @@ export class CapitalShipController {
   private subsystemMeshes = new Map<number, THREE.Object3D>();
   private turretProjectileMeshes = new Map<number, THREE.Mesh>();
 
-  // Asset loading
-  private assetLoader = new AssetLoader({ basePath: '/assets/models/' });
-  private assetsReady = false;
-
   // Temp vectors
   private tmpExplosionPos = new THREE.Vector3();
-
-  /**
-   * Preload turret assets
-   */
-  async preloadAssets(): Promise<void> {
-    try {
-      await this.assetLoader.preload([
-        KENNEY_ASSETS.TURRET_SINGLE,
-        KENNEY_ASSETS.TURRET_DOUBLE,
-      ]);
-      this.assetsReady = true;
-      log.info("Turret assets loaded");
-    } catch (err) {
-      log.warn("Failed to load turret assets, using procedural:", err);
-    }
-  }
 
   /**
    * Spawn a Star Destroyer at the given position
@@ -296,7 +273,7 @@ export class CapitalShipController {
   }
 
   /**
-   * Build a turret mesh (GLB or procedural fallback)
+   * Build a turret mesh (procedural)
    */
   private buildTurretMesh(turretType: number): THREE.Group {
     // Scale based on turret type
@@ -305,59 +282,11 @@ export class CapitalShipController {
 
     // Use double turret for Medium/Heavy, single for PointDefense/Light
     const useDoubleTurret = turretType === TurretType.Medium || turretType === TurretType.Heavy;
-    const assetKey = useDoubleTurret ? KENNEY_ASSETS.TURRET_DOUBLE : KENNEY_ASSETS.TURRET_SINGLE;
-
-    // Try to use loaded GLB model
-    if (this.assetsReady && this.assetLoader.isCached(assetKey)) {
-      const model = this.assetLoader.clone(assetKey);
-      model.scale.setScalar(scale * 2.5);
-      model.rotation.x = -Math.PI / 2;
-      return model;
-    }
-
-    // Fallback to procedural geometry
-    return this.buildProceduralTurretMesh(turretType, scale);
-  }
-
-  /**
-   * Procedural turret mesh (fallback when GLB not loaded)
-   */
-  private buildProceduralTurretMesh(turretType: number, scale: number): THREE.Group {
-    const group = new THREE.Group();
-
-    const baseMat = new THREE.MeshStandardMaterial({
-      color: 0x4a4f5c,
-      metalness: 0.4,
-      roughness: 0.6
+    const mesh = createProceduralProp({
+      type: useDoubleTurret ? "turret_double" : "turret_single"
     });
-    const barrelMat = new THREE.MeshStandardMaterial({
-      color: 0x2a2d36,
-      metalness: 0.5,
-      roughness: 0.5
-    });
-
-    // Turret base
-    const base = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.5 * scale, 2 * scale, 1 * scale, 8),
-      baseMat
-    );
-    base.castShadow = true;
-    group.add(base);
-
-    // Barrel(s)
-    const barrelGeo = new THREE.CylinderGeometry(0.2 * scale, 0.2 * scale, 4 * scale, 6);
-    const barrelCount = turretType === TurretType.PointDefense ? 2 :
-                        turretType === TurretType.Medium ? 2 : 1;
-
-    for (let i = 0; i < barrelCount; i++) {
-      const barrel = new THREE.Mesh(barrelGeo, barrelMat);
-      barrel.rotation.x = Math.PI / 2;
-      barrel.position.set((i - (barrelCount - 1) / 2) * 0.8 * scale, 0.5 * scale, -2 * scale);
-      barrel.castShadow = true;
-      group.add(barrel);
-    }
-
-    return group;
+    mesh.scale.setScalar(scale);
+    return mesh;
   }
 
   /**

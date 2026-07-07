@@ -9,6 +9,7 @@ import { createGame } from "@xwingz/core";
 import { createBasicRenderer } from "@xwingz/render";
 import { PLANETS, planetToSystem } from "@xwingz/data";
 import { deriveSeed, type SystemDef } from "@xwingz/procgen";
+import { initPhysics } from "@xwingz/physics";
 
 import { loadProfile, saveProfile, scheduleSave, type Profile } from "./state/ProfileManager";
 import { MapMode, FlightMode, GroundMode } from "./modes";
@@ -31,6 +32,10 @@ root.innerHTML = `
 const canvas = document.querySelector<HTMLCanvasElement>("#game-canvas")!;
 const hud = document.querySelector<HTMLDivElement>("#hud")!;
 const overlay = document.querySelector<HTMLDivElement>("#overlay")!;
+
+// Rapier WASM (base64-embedded) must be ready before GroundMode can create a
+// physics world synchronously in enter()
+await initPhysics();
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Three.js Setup

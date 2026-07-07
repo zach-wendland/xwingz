@@ -3,7 +3,7 @@
  */
 
 import * as THREE from "three";
-import { createRng, deriveSeed, getMission, type SystemDef } from "@xwingz/procgen";
+import { deriveSeed, getMission, type SystemDef } from "@xwingz/procgen";
 import { PLANETS, planetToSystem, type PlanetDef } from "@xwingz/data";
 import { getPlanetTexture, clearPlanetTextureCache } from "@xwingz/render";
 import type { ModeHandler, ModeContext } from "./types";

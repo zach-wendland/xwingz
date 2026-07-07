@@ -13,6 +13,12 @@ import { test, expect } from "@playwright/test";
  * - AI faction behavior
  */
 
+// Conquest Mode was removed from the mode registry in main.ts ("Refactor:
+// Salvage Conquest assets, fix critical bugs, remove Conquest Mode"), so
+// window.__xwingz.enterConquest and mode === "conquest" no longer exist.
+// Re-enable this suite if/when the mode is wired back up.
+test.skip(true, "Conquest Mode is not registered in main.ts mode factories");
+
 declare global {
   interface Window {
     __xwingz?: {

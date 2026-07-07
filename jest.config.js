@@ -8,8 +8,7 @@ export default {
     '^(\\.{1,2}/.*)\\.js$': '$1',
     '^@xwingz/core$': '<rootDir>/packages/core/src/index.ts',
     '^@xwingz/physics$': '<rootDir>/tests/__mocks__/@xwingz/physics.ts',
-    '^@xwingz/gameplay$': '<rootDir>/packages/gameplay/src/index.ts',
-    '^@dimforge/rapier3d$': '<rootDir>/node_modules/@dimforge/rapier3d/rapier.js'
+    '^@xwingz/gameplay$': '<rootDir>/packages/gameplay/src/index.ts'
   },
   transform: {
     '^.+\\.tsx?$': [
@@ -39,6 +38,6 @@ export default {
   coverageReporters: ['text', 'lcov', 'html'],
   testTimeout: 30000,
   transformIgnorePatterns: [
-    'node_modules/(?!(@dimforge/rapier3d)/)'
+    'node_modules/(?!(@dimforge/rapier3d-compat)/)'
   ]
 };

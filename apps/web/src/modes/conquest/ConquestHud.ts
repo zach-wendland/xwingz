@@ -8,7 +8,7 @@
  */
 
 import { CONQUEST_PHASE, CONQUEST_FACTION } from "@xwingz/gameplay";
-import type { GalaxySimulation, GalaxyPlanetState } from "../../conquest/GalaxySimulation";
+import type { GalaxySimulation } from "../../conquest/GalaxySimulation";
 
 /**
  * Get display name for conquest phase

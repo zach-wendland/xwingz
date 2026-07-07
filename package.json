@@ -13,6 +13,7 @@
     "build": "turbo run build",
     "build:packages": "turbo run build --filter='./packages/*'",
     "build:apps": "turbo run build --filter='./apps/*' --filter='./tools/*'",
+    "build:single": "turbo run build --filter=web",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:unit": "node --experimental-vm-modules node_modules/jest/bin/jest.js --testPathPatterns=tests/unit",
     "test:watch": "node --experimental-vm-modules node_modules/jest/bin/jest.js --watch",

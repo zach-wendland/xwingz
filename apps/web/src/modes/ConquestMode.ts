@@ -13,10 +13,7 @@ import { PLANETS, planetToSystem } from "@xwingz/data";
 import { clearPlanetTextureCache } from "@xwingz/render";
 import type { ModeHandler, ModeContext, ModeTransitionData } from "./types";
 import { disposeObject } from "../rendering/MeshManager";
-import {
-  GalaxySimulation,
-  type GalaxyPlanetState
-} from "../conquest/GalaxySimulation";
+import { GalaxySimulation } from "../conquest/GalaxySimulation";
 
 // Import extracted modules
 import {
@@ -311,11 +308,12 @@ export class ConquestMode implements ModeHandler {
     const system = planetToSystem(planet.planetDef);
 
     // If battle is occurring, enter combat
+    // (no dedicated conquest scenario exists yet; sandbox covers generic combat)
     if (planet.underAttack) {
       ctx.requestModeChange("flight", {
         type: "flight",
         system,
-        scenario: "conquest"
+        scenario: "sandbox"
       });
     } else {
       // Enter sandbox flight

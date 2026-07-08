@@ -9,11 +9,7 @@
 
 import * as THREE from "three";
 import { removeEntity, hasComponent } from "bitecs";
-import { AssetLoader, KENNEY_ASSETS } from "@xwingz/render";
-import { createLogger } from "@xwingz/core";
 import type { SystemDef } from "@xwingz/procgen";
-
-const log = createLogger("FlightMode");
 import {
   createSpaceInput,
   type SpaceInputState,
@@ -92,10 +88,6 @@ export class FlightMode implements ModeHandler {
   // Projectiles
   private projectileMeshes = new Map<number, THREE.Mesh>();
 
-  // Asset loading
-  private assetLoader = new AssetLoader({ basePath: "/assets/models/" });
-  private assetsReady = false;
-
   // Input
   private input: ReturnType<typeof createSpaceInput> | null = null;
   private simInput: SpaceInputState = {
@@ -165,17 +157,6 @@ export class FlightMode implements ModeHandler {
 
     // Clear scene
     ctx.scene.clear();
-
-    // Preload 3D assets
-    this.assetsReady = false;
-    this.assetLoader
-      .preload([KENNEY_ASSETS.TURRET_SINGLE, KENNEY_ASSETS.TURRET_DOUBLE])
-      .then(() => {
-        this.assetsReady = true;
-      })
-      .catch((err) => {
-        log.warn("Failed to load turret assets:", err);
-      });
 
     // Setup lighting
     this.setupLighting(ctx);
@@ -688,9 +669,7 @@ export class FlightMode implements ModeHandler {
       targetEids: this.targetEids,
       targetMeshes: this.targetMeshes,
       projectileMeshes: this.projectileMeshes,
-      explosions: this.explosions,
-      assetLoader: this.assetLoader,
-      assetsReady: this.assetsReady
+      explosions: this.explosions
     };
   }
 
@@ -702,9 +681,7 @@ export class FlightMode implements ModeHandler {
       targetEids: this.targetEids,
       targetMeshes: this.targetMeshes,
       projectileMeshes: this.projectileMeshes,
-      explosions: this.explosions,
-      assetLoader: this.assetLoader,
-      assetsReady: this.assetsReady
+      explosions: this.explosions
     };
   }
 

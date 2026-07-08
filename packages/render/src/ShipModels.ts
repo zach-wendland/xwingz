@@ -1,21 +1,15 @@
 /**
  * ShipModels - Unified ship mesh creation system
  *
- * Provides both procedural and GLTF-based ship models with caching.
- * Ships can be created procedurally or loaded from GLTF files.
+ * All ship models are procedurally generated (no runtime asset loading).
  *
  * Usage:
- *   const xwing = await getShipModel('xwing');
- *   scene.add(xwing);
- *
- *   // Or use procedural directly:
- *   const tie = createProceduralShip('tie_ln');
+ *   const tie = createProceduralShip({ type: 'tie_ln' });
  *   scene.add(tie);
  */
 
 import * as THREE from "three";
 import { createLogger } from "@xwingz/core";
-import { AssetLoader, getAssetLoader, KENNEY_ASSETS } from "./AssetLoader";
 
 const log = createLogger("ShipModels");
 
@@ -50,13 +44,9 @@ export interface ShipModelConfig {
 export interface ShipModelDefinition {
   type: ShipType;
   faction: ShipFaction;
-  /** If set, attempt to load from GLTF first */
-  gltfPath?: string;
-  /** Fallback to Kenney asset */
-  kenneyAsset?: keyof typeof KENNEY_ASSETS;
   /** Default scale */
   defaultScale: number;
-  /** Procedural mesh builder (always available as fallback) */
+  /** Procedural mesh builder */
   buildProcedural: () => THREE.Group;
 }
 
@@ -68,7 +58,6 @@ const MODEL_REGISTRY: Record<ShipType, ShipModelDefinition> = {
   xwing: {
     type: "xwing",
     faction: "rebel",
-    // Future: gltfPath: "ships/xwing.glb",
     defaultScale: 2.5,
     buildProcedural: buildProceduralXWing,
   },
@@ -81,7 +70,6 @@ const MODEL_REGISTRY: Record<ShipType, ShipModelDefinition> = {
   tie_ln: {
     type: "tie_ln",
     faction: "empire",
-    // Future: gltfPath: "ships/tie_fighter.glb",
     defaultScale: 2.5,
     buildProcedural: buildProceduralTIEFighter,
   },
@@ -130,14 +118,12 @@ const MODEL_REGISTRY: Record<ShipType, ShipModelDefinition> = {
   transport: {
     type: "transport",
     faction: "neutral",
-    kenneyAsset: "CRAFT_CARGO_A",
     defaultScale: 3.0,
     buildProcedural: buildProceduralTransport,
   },
   shuttle: {
     type: "shuttle",
     faction: "empire",
-    kenneyAsset: "CRAFT_SPEEDER_A",
     defaultScale: 3.0,
     buildProcedural: buildProceduralShuttle,
   },
@@ -148,64 +134,13 @@ const MODEL_REGISTRY: Record<ShipType, ShipModelDefinition> = {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const proceduralCache = new Map<string, THREE.Group>();
-const gltfCache = new Map<string, THREE.Group>();
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Public API
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Get a ship model (clone). Tries GLTF first, falls back to procedural.
- */
-export async function getShipModel(config: ShipModelConfig): Promise<THREE.Group> {
-  const def = MODEL_REGISTRY[config.type];
-  if (!def) {
-    log.warn(`Unknown ship type: ${config.type}, using transport fallback`);
-    return createProceduralShip({ type: "transport" });
-  }
-
-  // Try GLTF first if defined
-  if (def.gltfPath) {
-    try {
-      const cached = gltfCache.get(def.gltfPath);
-      if (cached) {
-        return applyShipConfig(cached.clone(), config, def);
-      }
-
-      const loader = getAssetLoader();
-      const model = await loader.load(def.gltfPath);
-      gltfCache.set(def.gltfPath, model);
-      return applyShipConfig(model.clone(), config, def);
-    } catch (err) {
-      log.warn(`Failed to load GLTF for ${config.type}, using procedural:`, err);
-    }
-  }
-
-  // Try Kenney asset
-  if (def.kenneyAsset) {
-    try {
-      const assetPath = KENNEY_ASSETS[def.kenneyAsset];
-      const cached = gltfCache.get(assetPath);
-      if (cached) {
-        return applyShipConfig(cached.clone(), config, def);
-      }
-
-      const loader = getAssetLoader();
-      const model = await loader.load(assetPath);
-      gltfCache.set(assetPath, model);
-      return applyShipConfig(model.clone(), config, def);
-    } catch (err) {
-      log.warn(`Failed to load Kenney asset for ${config.type}, using procedural:`, err);
-    }
-  }
-
-  // Fallback to procedural
-  return createProceduralShip(config);
-}
-
-/**
- * Get a ship model synchronously (procedural only, no async loading).
- * Use this when you need immediate mesh creation without waiting.
+ * Create a ship model (procedural, synchronous).
  */
 export function createProceduralShip(config: ShipModelConfig): THREE.Group {
   const def = MODEL_REGISTRY[config.type];
@@ -226,34 +161,10 @@ export function createProceduralShip(config: ShipModelConfig): THREE.Group {
 }
 
 /**
- * Preload ship models for faster runtime access.
- */
-export async function preloadShipModels(types: ShipType[]): Promise<void> {
-  const loader = getAssetLoader();
-  const paths: string[] = [];
-
-  for (const type of types) {
-    const def = MODEL_REGISTRY[type];
-    if (!def) continue;
-
-    if (def.gltfPath) {
-      paths.push(def.gltfPath);
-    } else if (def.kenneyAsset) {
-      paths.push(KENNEY_ASSETS[def.kenneyAsset]);
-    }
-  }
-
-  if (paths.length > 0) {
-    await loader.preload(paths);
-  }
-}
-
-/**
  * Clear all cached ship models.
  */
 export function clearShipModelCache(): void {
   proceduralCache.clear();
-  gltfCache.clear();
 }
 
 /**

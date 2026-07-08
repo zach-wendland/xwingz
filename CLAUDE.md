@@ -2,12 +2,18 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Deliverable
+
+xwingz is a **strictly browser-based, client-side game**. The production build emits **one self-contained HTML file** (`apps/web/dist/index.html`) with all JavaScript, CSS, and the Rapier physics WASM inlined — open it directly (including via `file://`) and play. There is no server, no network requests, and no runtime asset loading of any kind. The monorepo remains the development structure; the single HTML file is the shipping artifact.
+
 ## Build & Development Commands
 
 ```bash
 npm install              # Install workspace dependencies
 npm run dev              # Run web client (Vite dev server)
 npm run build            # Build all packages + apps (parallel via Turborepo)
+                         # -> apps/web/dist/index.html is the single-file game
+npm run build:single     # Build only the web app + its package deps (same output)
 npm run build:packages   # Build only packages
 npm run build:apps       # Build only apps and tools
 npm run typecheck        # TypeScript project references check
@@ -36,6 +42,32 @@ rm -rf .turbo                               # Clear Turborepo cache
 - Build outputs cached in `.turbo/` directory (40-50% faster incremental builds)
 - TypeScript 5.9.3 hoisted to root level for consistency
 
+## Single-File Build
+
+The web app build produces exactly one file: `apps/web/dist/index.html` (~3MB, ~1MB gzipped).
+
+**How it works (`apps/web/vite.config.ts`):**
+- `vite-plugin-singlefile` inlines the JS bundle and CSS into the HTML (`removeViteModuleLoader: true`)
+- `base: "./"` keeps all URLs relative so the page works from `file://`
+- `assetsInlineLimit: 100_000_000` + `cssCodeSplit: false` force everything inline
+- Rapier physics ships as `@dimforge/rapier3d-compat`, which embeds its WASM as base64 inside the JS — no separate `.wasm` asset, no `vite-plugin-wasm`
+- The favicon is an inline `data:` URI in `apps/web/index.html`
+
+**Constraints this imposes:**
+- Nothing may emit separate build assets — no files in a `public/` dir, no imports that resolve to standalone chunks or asset URLs
+- No runtime `fetch`/XHR/WebSocket usage (there is none today; keep it that way)
+- `localStorage`/IndexedDB persistence works under `file://` in Chromium/Firefox, but origin semantics vary per browser; `ProfileManager` already degrades gracefully (localStorage → IndexedDB → fresh profile), so no special handling is needed
+- The dev server (`npm run dev`) is unaffected — `viteSingleFile` only runs at build time
+
+## Procedural-Only Assets
+
+**All game content is generated in code. There is no runtime file loading of any kind** — no GLB/GLTF models, no texture files, no audio files, no fonts.
+
+- Ship meshes: `ShipModels.ts` (`createProceduralShip`)
+- Environmental props (turrets, rocks, meteors, generators, dish, barrels): `PropModels.ts` (`createProceduralProp`)
+- Textures: generated on canvas (`PlanetTextures.ts`, glow sprites, etc.)
+- New visual content MUST be procedural: build it from Three.js geometry and canvas textures, seeded with the deterministic RNG
+
 ## Architecture
 
 **Monorepo Structure:**
@@ -53,18 +85,18 @@ rm -rf .turbo                               # Clear Turborepo cache
 **Core Technologies:**
 - **bitecs** - Entity Component System (ECS) for game state
 - **Three.js** - 3D rendering
-- **Rapier.js** - Physics (via WASM, needs `vite-plugin-wasm`)
+- **`@dimforge/rapier3d-compat`** - Physics; WASM is base64-embedded in the JS bundle and initialized via `initPhysics()` (awaited at startup in `apps/web/src/main.ts`). Used only by Ground mode — flight/map use the WASM-free `SpatialHash`
 - TypeScript ESM throughout (`"type": "module"`)
 
 **Game Modes (`apps/web/src/modes/`):**
-- `ConquestMode` - Real-time galactic conquest with strategic layer
+- `ConquestMode` - Real-time galactic conquest with strategic layer (currently not registered in `main.ts` mode factories)
 - `FlightMode` - Space combat (fighters, capital ships)
 - `GroundMode` - Infantry/Battlefront-style ground combat
 - `MapMode` - Galaxy map and fleet management
 
 **Render Package (`packages/render/`):**
-- `ShipModels.ts` - Unified ship mesh system with 12 procedural ship types (X-Wing, TIE Fighter, TIE Interceptor, Y-Wing, A-Wing, Star Destroyer, Nebulon-B, CR90, Transport, Shuttle)
-- `AssetLoader.ts` - GLTF/GLB loading with caching, Kenney Space Kit integration
+- `ShipModels.ts` - Procedural ship mesh system with 12 ship types (X-Wing, TIE Fighter, TIE Interceptor, Y-Wing, A-Wing, Star Destroyer, Nebulon-B, CR90, Transport, Shuttle); whole-group cache cloned per instance
+- `PropModels.ts` - Procedural environmental props (12 types: single/double turrets, rock/meteor variants, crystal rocks, generator, satellite dish, barrels) via `createProceduralProp(config)`. Geometry is cached per (type, seed); **materials are always fresh per instance** so the `color` override never bleeds across instances. Rocks/meteors are origin-centered with ~4-unit nominal radius; turrets and base props sit on their origin
 - `PlanetTextures.ts` - Procedural planet texture generator via `getPlanetTexture(style, id, size)` for 9 Star Wars planet styles (desert, ice, jungle, ocean, volcanic, city, gas, barren, mystic)
 
 **Gameplay Package (`packages/gameplay/`):**
@@ -104,7 +136,7 @@ Scenario handlers implement: `enter()`, `tick()`, `handleHyperspace()`, `updateH
 
 Supporting modules:
 - `FlightScenarioTypes.ts` - Shared types (`FlightContext`, `FlightHudElements`, mission state types)
-- `FlightShared.ts` - Shared utilities (camera, targeting, weapons)
+- `FlightShared.ts` - Shared utilities (camera, targeting, weapons, turret meshes via `PropModels`)
 - `SceneBuilder.ts` - Starfield, planetary terrain generation
 - `CameraController.ts` - Third-person chase camera
 - `CapitalShipController.ts` - Capital ship mesh/entity management
@@ -113,6 +145,7 @@ Supporting modules:
 - `ObjectiveHud.ts` - DOM-based objective progress display
 - `AnnouncementSystem.ts` - Objective completion overlay announcements
 - `RadioChatterSystem.ts` - Text-based radio dialogue display
+- `yavin/YavinEnvironmentalProps.ts`, `stardestroyer/DebrisFieldSpawner.ts` - Synchronous procedural prop/debris placement (placement tables + `createProceduralProp`)
 
 **Ground Mode Scenario System (`apps/web/src/modes/ground/`):**
 GroundMode mirrors the flight scenario pattern. Each scenario implements `GroundScenarioHandler`:
@@ -120,6 +153,8 @@ GroundMode mirrors the flight scenario pattern. Each scenario implements `Ground
 - `HothDefenseScenario.ts` - Two-phase mega mission: outdoor trench defense → interior Echo Base escort to Millennium Falcon
 
 Scenario handlers implement: `enter()`, `tick()`, `updateHud()`, `getMissionMessage()`, `canTransition()`, `exit()`
+
+GroundMode creates its Rapier physics world synchronously in `enter()`; this works because `main.ts` awaits `initPhysics()` before starting the game loop.
 
 **E2E Testing (`tests/e2e/`):**
 Tests use Playwright with SwiftShader for headless WebGL. The `?e2e=1` URL param enables test helpers:
@@ -135,6 +170,7 @@ window.__xwingz?.enterFlight(system, scenario)
 window.__xwingzTest?.killAllEnemies()
 window.__xwingzTest?.destroyStarDestroyer()
 ```
+Note: `window.__xwingz` only exists in dev/test builds (`import.meta.env.DEV || MODE === 'test'`). To smoke-test the single-file build with helpers enabled, use `npm --workspace apps/web run build:test`.
 
 ## Mission Objective System
 

@@ -11,7 +11,7 @@
 import * as THREE from "three";
 import { removeEntity, hasComponent, defineQuery } from "bitecs";
 import { type SystemDef } from "@xwingz/procgen";
-import { createProceduralShip, AssetLoader } from "@xwingz/render";
+import { createProceduralShip } from "@xwingz/render";
 import {
   Health,
   Ship,
@@ -92,8 +92,6 @@ export interface StarDestroyerContext {
   targetMeshes: Map<number, THREE.Object3D>;
   projectileMeshes: Map<number, THREE.Mesh>;
   explosions: ExplosionManager | null;
-  assetLoader: AssetLoader;
-  assetsReady: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -161,10 +159,7 @@ export class StarDestroyerScenario {
     sdctx.ctx.scene.add(this.starfield);
 
     // Add debris field using extracted module
-    spawnDebrisField(sdctx.ctx.scene, sdctx.assetLoader, sdctx.currentSystem.seed)
-      .then((debris) => {
-        this.debrisField = debris;
-      });
+    this.debrisField = spawnDebrisField(sdctx.ctx.scene, sdctx.currentSystem.seed);
 
     // Start mission
     this.startStarDestroyerMission(sdctx);
@@ -584,7 +579,7 @@ export class StarDestroyerScenario {
     // Create turret meshes
     for (const tid of result.turretEids) {
       const turretType = Turret.turretType[tid] ?? 0;
-      const turretMesh = buildTurretMesh(turretType, sdctx.assetLoader, sdctx.assetsReady);
+      const turretMesh = buildTurretMesh(turretType);
       turretMesh.position.set(
         Transform.x[tid] ?? 0,
         Transform.y[tid] ?? 0,

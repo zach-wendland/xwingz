@@ -1,4 +1,4 @@
-import * as RAPIER from "@dimforge/rapier3d";
+import * as RAPIER from "@dimforge/rapier3d-compat";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TYPES
@@ -18,8 +18,22 @@ export type PhysicsWorld = {
 // MODULE ACCESS
 // ─────────────────────────────────────────────────────────────────────────────
 
+let rapierReady: Promise<unknown> | null = null;
+
 /**
- * Get the Rapier module (synchronous in v0.19+).
+ * Initialize the Rapier WASM module (base64-embedded via rapier3d-compat).
+ * Must resolve before any other physics function is called. Safe to call
+ * multiple times; initialization runs once.
+ */
+export function initPhysics(): Promise<unknown> {
+  if (!rapierReady) {
+    rapierReady = RAPIER.init();
+  }
+  return rapierReady;
+}
+
+/**
+ * Get the Rapier module (requires initPhysics() to have resolved).
  */
 export function getRapier(): typeof RAPIER {
   return RAPIER;

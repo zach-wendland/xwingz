@@ -12,7 +12,6 @@
 
 import * as THREE from "three";
 import { addComponent, addEntity, removeEntity, hasComponent } from "bitecs";
-import { AssetLoader } from "@xwingz/render";
 import {
   Health,
   HitRadius,
@@ -89,8 +88,6 @@ export interface YavinContext {
   targetMeshes: Map<number, THREE.Object3D>;
   projectileMeshes: Map<number, THREE.Mesh>;
   explosions: ExplosionManager | null;
-  assetLoader: AssetLoader;
-  assetsReady: boolean;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -155,14 +152,11 @@ export class YavinDefenseScenario {
     this.terrainParams = this.terrainResult.terrainParams;
 
     // Add environmental props using extracted module
-    spawnEnvironmentalProps(
+    this.environmentalProps = spawnEnvironmentalProps(
       yctx.ctx.scene,
-      yctx.assetLoader,
       yctx.currentSystem.seed,
       this.terrainParams
-    ).then((props) => {
-      this.environmentalProps = props;
-    });
+    );
 
     // Start defense mission
     this.startYavinDefense(yctx);
